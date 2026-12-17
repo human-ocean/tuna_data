@@ -213,6 +213,8 @@ All standardizing scripts should be stored under `scripts/01_standardizing/<rfmo
   `quad_id` carrying the hemisphere. The offset must therefore be applied *before* the
   sign (`lat_sign * (lat + offset)`), so cells are centered away from the equator and
   Greenwich, and the offset must be `2.5` for the 5°×5° longline data.
+- ICCAT raw data had unusually high reportings of effort for `BLZ` after 2019. This is
+  documented and fixed in cleaning scripts. For more information see Issue #14.
 - WCPFC effort in hooks needs to be converted to thousands of hooks (`effort_t_hooks`).
 - IOTC raw data is delivered as two long-format files, catch (`CA`) and effort (`EF`),
   which must be joined. `scripts/01_standardizing/iotc_clean/prep_iotc_catch_effort.R`
