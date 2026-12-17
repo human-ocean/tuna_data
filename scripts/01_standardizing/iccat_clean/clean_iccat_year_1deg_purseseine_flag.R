@@ -18,9 +18,6 @@ library(janitor)
 ## Load data -------------------------------------------------------------------
 iccat <- readRDS("data/raw/iccat/ms_database_all/iccat_database.rds")
 
-t2ce <- iccat$t2ce |> clean_names()
-flags <- iccat$Flags |> clean_names()
-
 # Join flag metadata -----------------------------------------------------------
 
 t2ce_flagged <- iccat$t2ce |>
@@ -100,6 +97,13 @@ iccat_year_flag <- t2ce_flagged |>
       TRUE ~ NA_real_
     ),
 
+    # Correct unusually high `effort_set` values reported for Belize (BLZ) beginning in 2020
+    # Values >= 1000 are divided by 1000 to correct an assumed reporting error, following noted
+    # 10-fold increase.
+
+    effort_set = case_when(flag == "BLZ" & year >= 2020 & effort_set >= 1000 ~ effort_set/1000,
+                           TRUE ~ effort_set),
+
     catch_tot = rowSums(across(c(catch_skj, catch_alb, catch_bet, catch_yft)), na.rm = TRUE)
   ) |>
   filter(
@@ -122,3 +126,4 @@ iccat_year_flag <- t2ce_flagged |>
 # EXPORT #######################################################################
 
 saveRDS(iccat_year_flag, "data/processed/iccat/iccat_year_1deg_purseseine_flag.rds")
+
