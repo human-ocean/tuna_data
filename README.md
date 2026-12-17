@@ -371,8 +371,9 @@ Harmonization scripts should be stored in `02_processing/02_harmonize_data`.
 Within each overlapping cell:
 
 - Group observations by `lat`, `lon`, `year`, and `month`.
-- Calculate the maximum reported catch (`catch_tot`) and maximum reported effort (`effort_set`) for each group.
-- These values are used to determine which RFMO record should be retained.
+- For purse seine data, retain RFMO record with hihest `effort_day`. If tied, use highest `effort_set`.
+- For longline data, retain the RFMO record with the highest `effort_t_hooks`.
+- If records are still tied, apply the RFMO priority order: **WCPFC > IATTC > IOTC > ICCAT**
 
 ### 4. Apply harmonization rules
 Records are retained according to the following hierarchy:
