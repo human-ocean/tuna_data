@@ -19,9 +19,6 @@ library(janitor)
 ## Load data -------------------------------------------------------------------
 iccat <- readRDS("data/raw/iccat/ms_database_all/iccat_database.rds")
 
-t2ce <- iccat$t2ce |> clean_names()
-flags <- iccat$Flags |> clean_names()
-
 # Join flag metadata -----------------------------------------------------------
 
 t2ce_flagged <- iccat$t2ce |>

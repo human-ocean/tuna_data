@@ -17,9 +17,19 @@ library(tidyverse)
 library(janitor)
 
 ## Load data -------------------------------------------------------------------
-data <- readRDS("data/raw/iccat/ms_database_all/iccat_database.rds") |>
-  (\(x) x$t2ce)() |>
-  clean_names()
+iccat_raw <- readRDS(
+  "data/raw/iccat/ms_database_all/iccat_database.rds"
+)
+
+data <- iccat_raw$t2ce |>
+  clean_names() |>
+  left_join(
+    iccat_raw$Flags |> clean_names(),
+    by = "fleet_id",
+    relationship = "many-to-one"
+  ) |>
+  rename(flag = flag_code)
+
 
 ## Build function to center lat/lon from SW corner
 
@@ -82,6 +92,13 @@ iccat <- data |>
       eff2type == "D.FISH" ~ eff2,
       TRUE ~ NA_real_
     ),
+
+    # Correct unusually high `effort_set` values reported for Belize (BLZ) beginning in 2020
+    # Values >= 1000 are divided by 1000 to correct an assumed reporting error.
+
+    effort_set = case_when(flag == "BLZ" & year >= 2020 & effort_set >= 1000 ~ effort_set/1000,
+                           TRUE ~ effort_set),
+
 
     # Total catch across the three species (sums if NAs exist)
     catch_tot = rowSums(across(c(catch_skj, catch_alb, catch_bet, catch_yft)), na.rm = TRUE)

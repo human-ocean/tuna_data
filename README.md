@@ -211,6 +211,8 @@ All standardizing scripts should be stored under `scripts/01_standardizing/<rfmo
   `quad_id` carrying the hemisphere. The offset must therefore be applied *before* the
   sign (`lat_sign * (lat + offset)`), so cells are centered away from the equator and
   Greenwich, and the offset must be `2.5` for the 5°×5° longline data.
+- ICCAT raw data had unusually high reportings of effort for `BLZ` after 2019. This is
+  documented and fixed in cleaning scripts. For more information see Issue #14.
 - WCPFC effort in hooks needs to be converted to thousands of hooks (`effort_t_hooks`).
 - IOTC raw data is delivered as two long-format files, catch (`CA`) and effort (`EF`),
   which must be joined. `scripts/01_standardizing/iotc_clean/prep_iotc_catch_effort.R`
@@ -367,8 +369,9 @@ Harmonization scripts should be stored in `02_processing/02_harmonize_data`.
 Within each overlapping cell:
 
 - Group observations by `lat`, `lon`, `year`, and `month`.
-- Calculate the maximum reported catch (`catch_tot`) and maximum reported effort (`effort_set`) for each group.
-- These values are used to determine which RFMO record should be retained.
+- For purse seine data, retain RFMO record with hihest `effort_day`. If tied, use highest `effort_set`.
+- For longline data, retain the RFMO record with the highest `effort_t_hooks`.
+- If records are still tied, apply the RFMO priority order: **WCPFC > IATTC > IOTC > ICCAT**
 
 ### 4. Apply harmonization rules
 Records are retained according to the following hierarchy:

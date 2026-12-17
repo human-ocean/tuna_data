@@ -7,11 +7,13 @@
 #
 # This script harmonizes purse seine tuna data from the bound dataset (IATTC,
 # ICCAT, IOTC, and WCPFC) to resolve overlapping cells between any two or more
-# RFMOs. The RFMO with higher catch and effort reported was kept. If the
-# reporting was the same, the record is kept following the priority order
-# WCPFC > IATTC > IOTC > ICCAT.
+# RFMOs. The RFMO with higher `effort_day` reported was kept. If the
+# reporting was the same, `effort_set` was considered next. If tied, the record
+# is kept following the priority order WCPFC > IATTC > IOTC > ICCAT. Data points
+# that fall on land are also removed.
 #
-# The output is the final monthly harmonized monthly, 1x1 degree dataset.
+# The output is the final harmonized yearly, flag-level, 1x1 degree purse
+# seine dataset.
 #
 #
 ################################################################################
@@ -24,7 +26,7 @@ library(sf)
 library(rnaturalearth)
 
 # RFMO priority for breaking ties in overlapping cells ------------------------
-# Used only when catch and effort cannot distinguish the overlapping records.
+# Used only when effort_day and effort_set cannot distinguish overlapping records
 rfmo_priority <- c("wcpfc", "iattc", "iotc", "iccat")
 
 # Load data --------------------------------------------------------------------
@@ -42,35 +44,30 @@ countries <- ne_countries(
 # PROCESSING ###################################################################
 
 # Harmonize --------------------------------------------------------------------
+
 yearly_flag <- yearly_flag_bound |>
 
   # Mark overlapping cells
   left_join(yearly_overlap_cells |> mutate(overlap = TRUE),
             by = c("lat", "lon", "year")) |>
-
   group_by(lat, lon, year, flag) |>
 
-  # Avoid NA warnings
-  mutate(
-    max_catch  = if (all(is.na(catch_tot)))  NA_real_ else max(catch_tot,  na.rm = TRUE),
-    max_effort = if (all(is.na(effort_set))) NA_real_ else max(effort_set, na.rm = TRUE)
+  # Rank by highest fishing days, then sets, then RFMO priority
+  arrange(
+    desc(effort_day),
+    desc(effort_set),
+    match(rfmo, rfmo_priority),
+    .by_group = TRUE
   ) |>
-
   # Keep:
   #   - all non-overlap rows
-  #   - rows with highest catch
-  #   - if catch ties, rows with highest effort
-  filter(
-    is.na(overlap) |
-      (!is.na(max_catch)  & catch_tot  == max_catch) |
-      ( is.na(max_catch)  & !is.na(max_effort) & effort_set == max_effort)
-  ) |>
-
-  # If still tied, keep the highest priority RFMO
-  slice_min(match(rfmo, rfmo_priority), n = 1, with_ties = FALSE) |>
+  #   - the RFMO with highest fishing days
+  #   - if days tie, the RFMO with highest sets
+  #   - if both tie, the highest priority RFMO (WCPFC first)
+  filter(is.na(overlap) | row_number() == 1) |>
 
   ungroup() |>
-  select(-overlap, -max_catch, -max_effort)
+  select(-overlap)
 
 # Remove points that fall on land ----------------------------------------------
 
