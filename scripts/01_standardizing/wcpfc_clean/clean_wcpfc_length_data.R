@@ -6,7 +6,8 @@
 # ecr108@miami.edu
 #
 # This R script cleans length data from the WCPFC. It selects for tunas measured
-# using UF at a 5x5 degree resolution.
+# using UF at a 5x5 degree resolution. The script produces two datasets: one for
+# longline data and one for purse seine data.
 #
 ################################################################################
 
@@ -35,18 +36,14 @@ tuna_species <- c("ALB", "BET", "SKJ", "YFT")
 
 gear_lookup <- c(
   L = "longline",
-  S = "purse_seine",
-  P = "pole_line",
-  H = "handline_large",
-  K = "handline_small",
-  T = "troll",
-  R = "ringnet"
+  S = "purse_seine"
 )
 
 tuna_length <- length_data |>
   filter(
     astrat == "5",             # 5x5 grid only
     sp_id %in% tuna_species,   # tuna only
+    gr %in% c("L", "S"),       # longline and purse seine only
     len_code == "UF",          # tuna use UF
     lstrat %in% c(1, 2)) |>    # remove 5 cm bins
 
@@ -66,20 +63,33 @@ tuna_length <- length_data |>
     species = sp_id,
     gear = recode(gr, !!!gear_lookup, .default = NA_character_),
 
-    # length data
-    length_cm = as.integer(len),
-    length_bin = as.integer(lstrat),
-    freq = as.integer(freq),
+    # length data (cm)
+    length_bin_low = as.integer(len),
+    length_interval = as.integer(lstrat),
+    length_bin_high = length_bin_low + length_interval,
+    fish_count = as.integer(freq)
   ) |>
-
-  uncount(freq) |> # one row per measurement
 
   select(
     rfmo, lon, lat,
     year, quarter, month, tstrat, gear,
     species,
-    length_cm, length_bin
+    length_bin_low, length_bin_high,
+    length_interval, fish_count
   )
 
 # EXPORT #######################################################################
-saveRDS(tuna_length, "data/output/wcpfc_length_data.rds")
+
+# Split data by gear type
+tuna_length |>
+  filter(!is.na(gear)) |>
+  group_split(gear) |>
+  walk(function(df) {
+
+    gear_name <- unique(df$gear)
+
+    saveRDS(
+      df |> select(-gear),
+      file.path("data/processed/wcpfc", paste0("wcpfc_length_", gear_name, ".rds"))
+    )
+  })
